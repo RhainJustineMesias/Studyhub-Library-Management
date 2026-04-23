@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Campus Facility Management System — ERD</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --text-primary: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --accent: #185fa5;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181816;
+      --surface: #222220;
+      --border: rgba(255,255,255,0.1);
+      --text-primary: #e8e6de;
+      --text-secondary: #9c9a92;
+      --accent: #378add;
+    }
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 2rem 1.5rem;
+  }
+
+  header {
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 0.2rem;
+  }
+
+  #erd-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    overflow-x: auto;
+  }
+
+  #erd svg {
+    max-width: 100%;
+    display: block;
+    margin: 0 auto;
+  }
+
+  footer {
+    margin-top: 1rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Smart Campus Facility Management System</h1>
+  <p>Entity-Relationship Diagram &mdash; 10 tables, 7 modules</p>
+</header>
+
+<div id="erd-container">
+  <div id="erd"></div>
+</div>
+
+<footer>Generated from system flowcharts &bull; SQL Server schema</footer>
+
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Segoe UI", system-ui, sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Segoe UI", system-ui, sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#2a2a28' : '#f1efe8',
+    primaryBorderColor: dark ? '#5f5e5a' : '#b4b2a9',
+    primaryTextColor: dark ? '#c2c0b6' : '#3d3d3a',
+    secondaryColor: dark ? '#1f1f1d' : '#e6f1fb',
+    tertiaryColor: dark ? '#1a2a1a' : '#eaf3de',
+  },
+});
+
+const diagram = `erDiagram
+  Roles {
+    int RoleID PK
+    varchar RoleName
+    int AccessLevel
+    text Description
+  }
+  Users {
+    int UserID PK
+    varchar FirstName
+    varchar LastName
+    varchar Email
+    varchar PasswordHash
+    int RoleID FK
+    bit IsActive
+    datetime DateRegistered
+  }
+  QRCodes {
+    int QRID PK
+    int UserID FK
+    varchar QRData
+    datetime GeneratedAt
+    bit IsActive
+  }
+  EntryLogs {
+    int EntryID PK
+    int UserID FK
+    int QRID FK
+    datetime EntryTime
+    datetime ExitTime
+    varchar EntryType
+    varchar Status
+  }
+  TemporaryID {
+    int TempID PK
+    int UserID FK
+    date ValidityDate
+    bit IsActivated
+    bit OriginalIDDeactivated
+    datetime RequestedAt
+    int ProcessedBy FK
+  }
+  Classrooms {
+    int ClassroomID PK
+    varchar RoomName
+    varchar Building
+    int Floor
+    int Capacity
+    varchar FacilityType
+  }
+  FacilityStatus {
+    int StatusID PK
+    int ClassroomID FK
+    varchar Condition
+    varchar PriorityLevel
+    int ReportedBy FK
+    datetime ReportedAt
+    text Notes
+  }
+  IncidentReports {
+    int IncidentID PK
+    int ReportedBy FK
+    varchar IncidentType
+    text Description
+    varchar PriorityLevel
+    varchar Status
+    datetime SubmittedAt
+    datetime ResolvedAt
+    text ActionTaken
+  }
+  LostAndFound {
+    int ItemID PK
+    int ReportedBy FK
+    varchar ItemType
+    varchar ItemName
+    text Description
+    datetime DateReported
+    varchar Location
+    varchar MatchStatus
+    int MatchedWith FK
+  }
+  Reports {
+    int ReportID PK
+    varchar ReportType
+    int GeneratedBy FK
+    datetime DateGenerated
+    varchar FilePath
+    text Parameters
+  }
+
+  Roles ||--o{ Users : "has"
+  Users ||--o| QRCodes : "owns"
+  Users ||--o{ EntryLogs : "logs"
+  QRCodes ||--o{ EntryLogs : "used in"
+  Users ||--o{ TemporaryID : "requests"
+  Users ||--o{ TemporaryID : "processes"
+  Users ||--o{ FacilityStatus : "reports"
+  Classrooms ||--o{ FacilityStatus : "has"
+  Users ||--o{ IncidentReports : "submits"
+  Users ||--o{ LostAndFound : "reports"
+  LostAndFound ||--o| LostAndFound : "matched with"
+  Users ||--o{ Reports : "generates"
+`;
+
+const { svg } = await mermaid.render('erd-svg', diagram);
+document.getElementById('erd').innerHTML = svg;
+
+document.querySelectorAll('#erd svg .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+
+document.querySelectorAll('#erd svg .row-rect-odd path, #erd svg .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+</script>
+</body>
+</html>

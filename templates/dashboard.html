@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub — Global Reciprocal Colleges</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div class="app-container">
+
+    <!-- ── SIDEBAR ── -->
+    <aside class="sidebar" id="sidebar">
+        <div class="logo">
+            <i class="fas fa-book-reader"></i>
+            <span>Study-Hub</span>
+        </div>
+        <nav>
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a class="nav-link active" onclick="showSection('dashboard', this)">
+                        <i class="fas fa-home"></i><span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showSection('books', this)">
+                        <i class="fas fa-book"></i><span>Books Catalog</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showSection('borrow', this)">
+                        <i class="fas fa-hand-holding-heart"></i><span>Borrow &amp; Returns</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showSection('students', this)">
+                        <i class="fas fa-users"></i><span>Students</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showSection('history', this)">
+                        <i class="fas fa-history"></i><span>History</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showSection('reports', this)">
+                        <i class="fas fa-chart-bar"></i><span>Reports</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        <div class="user-profile">
+            <div class="user-avatar">{{ session.full_name[:2].upper() }}</div>
+            <div class="user-info">
+                <h4>{{ session.full_name }}</h4>
+                <p>admin</p>
+            </div>
+            <a href="{{ url_for('logout') }}" style="margin-left:auto;color:#ef4444;" title="Logout">
+                <i class="fas fa-sign-out-alt"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- ── MAIN ── -->
+    <main class="main-content">
+        <header class="header">
+            <div class="search-bar">
+                <i class="fas fa-search" style="color:#aaa;"></i>
+                <input type="text" placeholder="Search books, students, ISBN..." id="globalSearch">
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="refreshData()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+                <button class="btn btn-primary" onclick="openModal('addBookModal')">
+                    <i class="fas fa-plus"></i> Add Book
+                </button>
+            </div>
+        </header>
+
+        <!-- ── DASHBOARD ── -->
+        <section id="dashboard" class="content-section active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon blue"><i class="fas fa-book"></i></div>
+                        <span class="stat-change positive"><i class="fas fa-arrow-up"></i> Live</span>
+                    </div>
+                    <div class="stat-value" id="totalBooks">{{ total_books }}</div>
+                    <div class="stat-label">Total Books</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon green"><i class="fas fa-check-circle"></i></div>
+                        <span class="stat-change positive"><i class="fas fa-circle"></i> Live</span>
+                    </div>
+                    <div class="stat-value" id="availableBooks">{{ available_books }}</div>
+                    <div class="stat-label">Available</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon orange"><i class="fas fa-hand-holding"></i></div>
+                        <span class="stat-change negative"><i class="fas fa-circle"></i> Live</span>
+                    </div>
+                    <div class="stat-value" id="borrowedBooks">{{ borrowed_books }}</div>
+                    <div class="stat-label">Borrowed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div>
+                        <span class="stat-change negative"><i class="fas fa-circle"></i> Live</span>
+                    </div>
+                    <div class="stat-value" id="overdueBooks">{{ overdue_books }}</div>
+                    <div class="stat-label">Overdue</div>
+                </div>
+            </div>
+            <div class="content-section" style="display:block;">
+                <div class="section-header">
+                    <h2 class="section-title">Recent Activity</h2>
+                    <button class="btn btn-secondary" onclick="showSection('history', null)">View All</button>
+                </div>
+                <table class="data-table">
+                    <thead><tr>
+                        <th>Performed By</th><th>Details</th><th>Action</th><th>Date</th><th>Status</th>
+                    </tr></thead>
+                    <tbody id="recentActivity">
+                    {% for h in recent_activity %}
+                    <tr>
+                        <td>{{ h.performed_by }}</td>
+                        <td>{{ h.details }}</td>
+                        <td><strong>{{ h.action }}</strong></td>
+                        <td>{{ h.created_at }}</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ── BOOKS ── -->
+        <section id="books" class="content-section">
+            <div class="section-header">
+                <h2 class="section-title">Library Catalog</h2>
+                <div class="filter-tabs">
+                    <button class="filter-tab active" onclick="filterBooks('all', this)">All</button>
+                    <button class="filter-tab" onclick="filterBooks('available', this)">Available</button>
+                    <button class="filter-tab" onclick="filterBooks('borrowed', this)">Borrowed</button>
+                    <button class="filter-tab" onclick="filterBooks('reserved', this)">Reserved</button>
+                </div>
+            </div>
+            <div class="book-grid" id="bookGrid"></div>
+        </section>
+
+        <!-- ── BORROW & RETURNS ── -->
+        <section id="borrow" class="content-section">
+            <div class="section-header">
+                <h2 class="section-title">Borrow &amp; Returns</h2>
+                <div style="display:flex;gap:.5rem;">
+                    <button class="btn btn-primary" onclick="openModal('borrowModal')">
+                        <i class="fas fa-plus"></i> New Borrow
+                    </button>
+                </div>
+            </div>
+            <div class="filter-tabs" style="margin-bottom:1.5rem;">
+                <button class="filter-tab active" onclick="filterTransactions('all', this)">All</button>
+                <button class="filter-tab" onclick="filterTransactions('active', this)">Active</button>
+                <button class="filter-tab" onclick="filterTransactions('overdue', this)">Overdue</button>
+                <button class="filter-tab" onclick="filterTransactions('returned', this)">Returned</button>
+            </div>
+            <table class="data-table">
+                <thead><tr>
+                    <th>TXN ID</th><th>Student</th><th>Book</th>
+                    <th>Borrow Date</th><th>Due Date</th><th>Status</th><th>Action</th>
+                </tr></thead>
+                <tbody id="transactionsTable"></tbody>
+            </table>
+        </section>
+
+        <!-- ── STUDENTS ── -->
+        <section id="students" class="content-section">
+            <div class="section-header">
+                <h2 class="section-title">Students</h2>
+                <button class="btn btn-primary" onclick="openModal('addStudentModal')">
+                    <i class="fas fa-user-plus"></i> Add Student
+                </button>
+            </div>
+            <div style="margin-bottom:1rem;">
+                <input type="text" class="form-input" id="studentSearch"
+                    placeholder="Search students..." oninput="searchStudents()"
+                    style="max-width:350px;">
+            </div>
+            <table class="data-table">
+                <thead><tr>
+                    <th>Student ID</th><th>Name</th><th>Grade</th>
+                    <th>Email</th><th>Books Borrowed</th><th>Status</th><th>Actions</th>
+                </tr></thead>
+                <tbody id="studentsTable"></tbody>
+            </table>
+        </section>
+
+        <!-- ── HISTORY ── -->
+        <section id="history" class="content-section">
+            <div class="section-header">
+                <h2 class="section-title">Activity History</h2>
+                <button class="btn btn-secondary" onclick="exportHistory()">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+            </div>
+            <table class="data-table">
+                <thead><tr>
+                    <th>Date</th><th>Performed By</th><th>Action</th><th>Details</th><th>IP Address</th>
+                </tr></thead>
+                <tbody id="historyTable"></tbody>
+            </table>
+        </section>
+
+        <!-- ── REPORTS ── -->
+        <section id="reports" class="content-section">
+            <div class="section-header">
+                <h2 class="section-title">Library Reports</h2>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon blue"><i class="fas fa-calendar-day"></i></div>
+                    </div>
+                    <div class="stat-value" id="todayCheckouts">—</div>
+                    <div class="stat-label">Today's Checkouts</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon green"><i class="fas fa-undo"></i></div>
+                    </div>
+                    <div class="stat-value" id="todayReturns">—</div>
+                    <div class="stat-label">Today's Returns</div>
+                </div>
+            </div>
+            <div style="background:white;padding:2rem;border-radius:16px;margin-top:2rem;">
+                <h3 style="margin-bottom:1.5rem;">Books by Category</h3>
+                <div id="categoryChart" style="display:flex;flex-direction:column;gap:1rem;"></div>
+            </div>
+            <div style="background:white;padding:2rem;border-radius:16px;margin-top:1.5rem;">
+                <h3 style="margin-bottom:1.5rem;">Monthly Checkouts</h3>
+                <div id="monthlyChart" style="display:flex;align-items:flex-end;gap:.75rem;height:180px;"></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- ── ADD BOOK MODAL ── -->
+<div class="modal" id="addBookModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="bookModalTitle">Add New Book</h3>
+            <button class="close-btn" onclick="closeModal('addBookModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editBookId">
+            <div class="form-group">
+                <label class="form-label">Book Title</label>
+                <input type="text" class="form-input" id="bookTitle" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Author</label>
+                <input type="text" class="form-input" id="bookAuthor" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">ISBN</label>
+                <input type="text" class="form-input" id="bookIsbn" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Category</label>
+                <select class="form-select" id="bookCategory">
+                    <option value="">-- Select Category --</option>
+                    <option value="Fiction">Fiction</option>
+                    <option value="Non-Fiction">Non-Fiction</option>
+                    <option value="Science">Science</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="History">History</option>
+                    <option value="Literature">Literature</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Quantity</label>
+                <input type="number" class="form-input" id="bookQty" min="1" value="1">
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="saveBook()">
+                <i class="fas fa-save"></i> Save Book
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── BORROW MODAL ── -->
+<div class="modal" id="borrowModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">New Borrow Transaction</h3>
+            <button class="close-btn" onclick="closeModal('borrowModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">Student ID</label>
+                <input type="text" class="form-input" id="borrowStudentId" placeholder="e.g. STU001">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Book ISBN</label>
+                <input type="text" class="form-input" id="borrowBookIsbn" placeholder="e.g. 978-...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Borrow Duration</label>
+                <select class="form-select" id="borrowDuration">
+                    <option value="7">7 days</option>
+                    <option value="14" selected>14 days</option>
+                    <option value="21">21 days</option>
+                    <option value="30">30 days</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="confirmBorrow()">
+                <i class="fas fa-check"></i> Confirm Borrow
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── ADD STUDENT MODAL ── -->
+<div class="modal" id="addStudentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="studentModalTitle">Add New Student</h3>
+            <button class="close-btn" onclick="closeModal('addStudentModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editStudentId">
+            <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input type="text" class="form-input" id="studentName" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Student ID</label>
+                <input type="text" class="form-input" id="studentIdInput" placeholder="e.g. STU006">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Grade / Class</label>
+                <input type="text" class="form-input" id="studentGrade" placeholder="e.g. 10-A">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="studentEmail">
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="saveStudent()">
+                <i class="fas fa-user-plus"></i> Save Student
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Student Modal -->
+<div class="modal" id="editStudentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Student</h3>
+            <button class="close-btn" onclick="closeModal('editStudentModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editStuDbId">
+            <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input type="text" class="form-input" id="editStuName">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Grade / Class</label>
+                <input type="text" class="form-input" id="editStuGrade">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="editStuEmail">
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="updateStudent()">
+                <i class="fas fa-save"></i> Update Student
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
